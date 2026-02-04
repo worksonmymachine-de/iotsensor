@@ -5,7 +5,7 @@ import config.config as cfg
 import config.wifi_credentials as cred
 import network
 import ubinascii
-import json as j
+import json
 from umqtt.robust import MQTTClient
 
 class IoTTempHumSensorThresholded:
@@ -61,21 +61,25 @@ class IoTTempHumSensorThresholded:
     
     def publish(self):
         mqtt_client = MQTTClient(self.id, cfg.MQTT_SERVER, keepalive=5)
-        mqtt_client.connect()
-        data = j.dumps({'temp': self.temp, 'hum': self.hum, 'id': self.id})
-        mqtt_client.publish(cfg.SENSOR_TOPIC, data)
-        print(f"====> Published: Temp: {self.temp} Hum: {self.hum}")
+        try:
+            mqtt_client.connect()
+            data = json.dumps({'temp': self.temp, 'hum': self.hum, 'id': self.id})
+            mqtt_client.publish(cfg.SENSOR_TOPIC, data)
+            print(f"====> Published: Temp: {self.temp} Hum: {self.hum}")
+        finally:
+            mqtt_client.disconnect()
         
     def run(self):
         while True:
             try:
                 self.read_sensors()
-                if(self.should_publish()):
+                if self.should_publish():
                     if not self.wifi.isconnected():
                         self.connect_to_wifi()
-                    else:
-                        self.update_previous_values()
+
+                    if self.wifi.isconnected():
                         self.publish()
+                        self.update_previous_values()
             except Exception as e:
                 print(f"Error when reading sensors or publishing - continuing\n{e}")
             sleep(cfg.SENSOR_INTERVAL)
